@@ -1,0 +1,102 @@
+# Simulate finite-register QPE probabilities for the Iris covariance state
+
+import sys
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from qpca.data import covariance_density_matrix, load_iris_dataset
+from qpca.metrics import phase_resolution
+from qpca.qpe import (
+    qpe_eigenvalue_probabilities,
+    qpe_mode_estimates,
+    qpe_register_distribution,
+)
+
+
+def main() -> None:
+    features, _, _ = load_iris_dataset()
+    rho = covariance_density_matrix(features)
+    eigenvalues = np.linalg.eigvalsh(rho)[::-1]
+
+    counting_qubits = 8
+    evolution_time = 0.8 * 2.0 * np.pi / eigenvalues[0]
+    estimates = qpe_mode_estimates(
+        eigenvalues, counting_qubits, evolution_time
+    )
+    conditional = qpe_eigenvalue_probabilities(
+        eigenvalues, counting_qubits, evolution_time
+    )
+    probabilities = qpe_register_distribution(
+        eigenvalues, eigenvalues, counting_qubits, evolution_time
+    )
+    resolution = phase_resolution(evolution_time, counting_qubits)
+
+    print(f"Counting qubits: {counting_qubits}")
+    print(f"Evolution time: {evolution_time:.4f}")
+    print(f"Eigenvalue grid spacing: {resolution:.6f}")
+    print("Conditional phase estimate for each eigenstate:")
+    print("  true eigenvalue    estimated value    absolute error")
+    for actual, estimate in zip(eigenvalues, estimates):
+        print(f"  {actual:14.6f}    {estimate:15.6f}    {abs(actual - estimate):14.6f}")
+
+    rng = np.random.default_rng(42)
+    outcomes = rng.choice(probabilities.size, size=10_000, p=probabilities)
+    measured_values = outcomes * resolution
+    print(
+        "10,000 mixed-state QPE shots: "
+        f"mean estimate={measured_values.mean():.6f}, "
+        f"distinct bins={np.unique(outcomes).size}"
+    )
+
+    centers = np.arange(probabilities.size) * resolution
+    colors = plt.get_cmap("tab10")(np.arange(eigenvalues.size))
+    figure, (conditioned_axis, mixed_axis) = plt.subplots(
+        2, 1, figsize=(10, 8), sharex=True
+    )
+    figure.suptitle("Iris qPCA: resolving modes versus sampling them")
+    for index, (value, color) in enumerate(zip(eigenvalues, colors)):
+        conditioned_axis.plot(
+            centers,
+            conditional[index],
+            color=color,
+            label=f"eigenvalue {value:.4f}",
+        )
+        for axis in (conditioned_axis, mixed_axis):
+            axis.axvline(value, color=color, linestyle="--", alpha=0.65)
+
+    conditioned_axis.set(
+        title="Conditioned on each eigenstate (each curve sums to 1)",
+        ylabel="Conditional probability",
+    )
+    conditioned_axis.legend()
+    conditioned_axis.grid(axis="y", alpha=0.2)
+
+    positive = probabilities > 0.0
+    mixed_axis.bar(
+        centers[positive],
+        probabilities[positive],
+        width=resolution * 0.9,
+        color="slateblue",
+    )
+    mixed_axis.set_yscale("log")
+    mixed_axis.set(
+        title="Actual mixed-state output (weighted by eigenvalues; log scale)",
+        xlabel="Estimated normalized covariance eigenvalue",
+        ylabel="Probability",
+    )
+    mixed_axis.grid(axis="y", which="both", alpha=0.2)
+    figure.tight_layout()
+    output_dir = Path(__file__).parent / "figures"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / "iris_qpe_distribution.png"
+    figure.savefig(output_path, dpi=150)
+    plt.close(figure)
+    print(f"Saved plot to {output_path}")
+
+
+if __name__ == "__main__":
+    main()

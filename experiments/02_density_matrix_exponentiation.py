@@ -1,4 +1,4 @@
-"""Plot density-matrix exponentiation error against the number of copies."""
+# Compare Iris density-matrix exponentiation with ideal evolution
 
 import sys
 from pathlib import Path
@@ -8,6 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from qpca.data import covariance_density_matrix, load_iris_dataset
 from qpca.density_matrix_exp import (
     density_matrix_exponentiation,
     exact_density_matrix_evolution,
@@ -16,10 +17,13 @@ from qpca.density_matrix_exp import (
 
 
 def main() -> None:
-    rho = np.diag([0.7, 0.3]).astype(complex)
-    sigma = np.full((2, 2), 0.5, dtype=complex)
-    copy_counts = (4, 8, 16, 32, 64, 128, 256)
-    evolution_times = (0.4, 0.8, 1.2)
+    features, _, _ = load_iris_dataset()
+    rho = covariance_density_matrix(features)
+    probe = np.zeros(features.shape[1], dtype=complex)
+    probe[0] = 1.0
+    sigma = np.outer(probe, probe.conj())
+    copy_counts = (4, 8, 16, 32, 64, 128)
+    evolution_times = (0.25, 0.5, 1.0)
 
     figure, axis = plt.subplots(figsize=(7, 5))
     for t in evolution_times:
@@ -34,7 +38,7 @@ def main() -> None:
         axis.loglog(copy_counts, errors, marker="o", label=f"t = {t}")
 
     axis.set(
-        title="Density-matrix exponentiation error",
+        title="Iris density-matrix exponentiation error",
         xlabel="Number of copies (steps)",
         ylabel="Trace distance from ideal evolution",
     )
@@ -42,10 +46,12 @@ def main() -> None:
     axis.legend(title="Evolution time")
     figure.tight_layout()
 
-    output_path = Path(__file__).with_name("dme_error_scaling.png")
+    output_dir = Path(__file__).parent / "figures"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / "iris_dme_error_scaling.png"
     figure.savefig(output_path, dpi=150)
     print(f"Saved plot to {output_path}")
-    plt.show()
+    plt.close(figure)
 
 
 if __name__ == "__main__":

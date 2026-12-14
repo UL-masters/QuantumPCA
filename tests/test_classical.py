@@ -1,0 +1,41 @@
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from qpca.classical import classical_pca, covariance_matrix
+from qpca.data import load_iris_dataset
+
+
+class ClassicalPcaTests(unittest.TestCase):
+    def test_pca_sorts_eigenpairs_and_returns_orthonormal_vectors(self) -> None:
+        data = np.array([[1.0, 0.0], [0.0, 2.0], [-1.0, 0.0], [0.0, -2.0]])
+
+        eigenvalues, eigenvectors = classical_pca(data)
+
+        np.testing.assert_allclose(eigenvalues, [8.0 / 3.0, 2.0 / 3.0])
+        np.testing.assert_allclose(eigenvectors.T @ eigenvectors, np.eye(2))
+        np.testing.assert_allclose(
+            covariance_matrix(data) @ eigenvectors,
+            eigenvectors * eigenvalues,
+        )
+
+    def test_iris_dataset_has_expected_shape_and_valid_covariance(self) -> None:
+        features, labels, names = load_iris_dataset()
+        covariance = covariance_matrix(features)
+
+        self.assertEqual(features.shape, (150, 4))
+        self.assertEqual(labels.shape, (150,))
+        self.assertEqual(len(names), 3)
+        self.assertTrue(np.all(np.linalg.eigvalsh(covariance) >= 0.0))
+
+    def test_rejects_non_finite_data(self) -> None:
+        with self.assertRaisesRegex(ValueError, "finite"):
+            classical_pca(np.array([[0.0], [np.inf]]))
+
+
+if __name__ == "__main__":
+    unittest.main()

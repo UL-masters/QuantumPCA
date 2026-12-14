@@ -1,7 +1,20 @@
-"""Data preparation helpers for covariance-matrix qPCA."""
+# Data preparation helpers for covariance-matrix qPCA
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from sklearn.datasets import load_iris
+
+
+def load_iris_dataset() -> tuple[
+    NDArray[np.float64], NDArray[np.int64], tuple[str, ...]
+]:
+    """Load Iris features, integer labels, and class names."""
+    iris = load_iris()
+    return (
+        np.asarray(iris.data, dtype=np.float64),
+        np.asarray(iris.target, dtype=np.int64),
+        tuple(str(name) for name in iris.target_names),
+    )
 
 
 def covariance_density_matrix(
