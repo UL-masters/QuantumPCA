@@ -1,5 +1,6 @@
-# Simulate finite-register QPE probabilities for the Iris covariance state
+# Simulate finite-register QPE probabilities for a dataset covariance matrix
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from qpca.data import covariance_density_matrix, load_iris_dataset
+from qpca.data import DatasetName, covariance_density_matrix, load_dataset
 from qpca.metrics import phase_resolution
 from qpca.qpe import (
     qpe_eigenvalue_probabilities,
@@ -18,7 +19,14 @@ from qpca.qpe import (
 
 
 def main() -> None:
-    features, _, _ = load_iris_dataset()
+    parser = argparse.ArgumentParser(
+        description="Run idealized QPE on a dataset covariance matrix."
+    )
+    parser.add_argument("--dataset", choices=("iris", "wine"), default="iris")
+    args = parser.parse_args()
+    dataset: DatasetName = args.dataset
+
+    features, _, _ = load_dataset(dataset)
     rho = covariance_density_matrix(features)
     eigenvalues = np.linalg.eigvalsh(rho)[::-1]
 
@@ -53,11 +61,13 @@ def main() -> None:
     )
 
     centers = np.arange(probabilities.size) * resolution
-    colors = plt.get_cmap("tab10")(np.arange(eigenvalues.size))
+    colors = plt.get_cmap("tab20")(np.arange(eigenvalues.size))
     figure, (conditioned_axis, mixed_axis) = plt.subplots(
         2, 1, figsize=(10, 8), sharex=True
     )
-    figure.suptitle("Iris qPCA: resolving modes versus sampling them")
+    figure.suptitle(
+        f"{dataset.title()} qPCA: resolving modes versus sampling them"
+    )
     for index, (value, color) in enumerate(zip(eigenvalues, colors)):
         conditioned_axis.plot(
             centers,
@@ -90,9 +100,9 @@ def main() -> None:
     )
     mixed_axis.grid(axis="y", which="both", alpha=0.2)
     figure.tight_layout()
-    output_dir = Path(__file__).parent / "figures"
+    output_dir = Path(__file__).parent / "figures" / f"{dataset}_dataset"
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / "iris_qpe_distribution.png"
+    output_path = output_dir / f"{dataset}_qpe_distribution.png"
     figure.savefig(output_path, dpi=150)
     plt.close(figure)
     print(f"Saved plot to {output_path}")

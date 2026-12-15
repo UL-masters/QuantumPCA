@@ -7,7 +7,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from qpca.classical import classical_pca, covariance_matrix
-from qpca.data import load_iris_dataset
+from qpca.data import load_dataset, load_iris_dataset
 
 
 class ClassicalPcaTests(unittest.TestCase):
@@ -31,6 +31,15 @@ class ClassicalPcaTests(unittest.TestCase):
         self.assertEqual(labels.shape, (150,))
         self.assertEqual(len(names), 3)
         self.assertTrue(np.all(np.linalg.eigvalsh(covariance) >= 0.0))
+
+    def test_wine_dataset_is_standardized_and_has_thirteen_features(self) -> None:
+        features, labels, names = load_dataset("wine")
+
+        self.assertEqual(features.shape, (178, 13))
+        self.assertEqual(labels.shape, (178,))
+        self.assertEqual(len(names), 3)
+        np.testing.assert_allclose(features.mean(axis=0), 0.0, atol=1e-12)
+        np.testing.assert_allclose(features.std(axis=0), 1.0, atol=1e-12)
 
     def test_rejects_non_finite_data(self) -> None:
         with self.assertRaisesRegex(ValueError, "finite"):

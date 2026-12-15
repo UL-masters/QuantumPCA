@@ -1,5 +1,7 @@
-# Print transparent resource estimates for Iris classical PCA and qPCA
+# Print resource estimates and save them as a report-ready CSV
 
+import argparse
+import csv
 import math
 import sys
 from pathlib import Path
@@ -9,7 +11,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from qpca.classical import classical_pca
-from qpca.data import covariance_density_matrix, load_iris_dataset
+from qpca.data import DatasetName, covariance_density_matrix, load_dataset
 from qpca.density_matrix_exp import (
     density_matrix_exponentiation,
     exact_density_matrix_evolution,
@@ -18,48 +20,134 @@ from qpca.density_matrix_exp import (
 from qpca.metrics import counting_qubits_for_precision, phase_resolution
 
 
-def main() -> None:
-    features, _, _ = load_iris_dataset()
+def resource_row(dataset: DatasetName) -> dict[str, str | int | float]:
+    features, _, _ = load_dataset(dataset)
     observations, dimensions = features.shape
-    eigenvalues, _ = classical_pca(features)
+    covariance_eigenvalues, _ = classical_pca(features)
     rho = covariance_density_matrix(features)
+    density_eigenvalues = np.linalg.eigvalsh(rho)[::-1]
+
     probe = np.zeros(dimensions, dtype=complex)
     probe[0] = 1.0
     sigma = np.outer(probe, probe.conj())
 
-    evolution_time = 0.8 * 2.0 * np.pi / eigenvalues[0]
-    target_spacing = 0.01
-    phase_qubits = counting_qubits_for_precision(evolution_time, target_spacing)
+    evolution_time = 0.8 * 2.0 * np.pi / density_eigenvalues[0]
+    target_error = 0.01
+    phase_qubits = counting_qubits_for_precision(evolution_time, target_error)
     exact = exact_density_matrix_evolution(rho, sigma, evolution_time)
-    dme_steps = next(
-        steps
-        for steps in range(1, 2049)
-        if trace_distance(
-            density_matrix_exponentiation(rho, sigma, evolution_time, steps),
+    dme_steps = 128
+    max_dme_steps = 131_072
+    dme_error = float("inf")
+    while dme_steps <= max_dme_steps:
+        dme_error = trace_distance(
+            density_matrix_exponentiation(rho, sigma, evolution_time, dme_steps),
             exact,
         )
-        <= target_spacing
-    )
+        if dme_error <= target_error:
+            break
+        dme_steps *= 2
+    else:
+        raise RuntimeError(
+            f"DME did not reach trace distance {target_error} "
+            f"within {max_dme_steps} simulated copies"
+        )
 
-    print(f"Iris size: n={observations} observations, d={dimensions} features")
-    print("Classical PCA (dense implementation):")
-    print(f"  covariance storage: {dimensions**2} real numbers (O(d^2))")
-    print(f"  covariance work: approximately n*d^2 = {observations * dimensions**2}")
-    print(f"  eigendecomposition work: O(d^3), here d={dimensions}")
-    print("Idealized qPCA simulation:")
-    print(
-        f"  system register: ceil(log2(d)) = {math.ceil(math.log2(dimensions))} qubits"
+    return {
+        "dataset": dataset,
+        "observations": observations,
+        "features": dimensions,
+        "wine_features_standardized": "yes" if dataset == "wine" else "no",
+        "pc1_variance_explained_percent": (
+            float(covariance_eigenvalues[0] / covariance_eigenvalues.sum() * 100.0)
+        ),
+        "classical_covariance_storage_elements": dimensions**2,
+        "classical_covariance_work_estimate_n_times_d_squared": (
+            observations * dimensions**2
+        ),
+        "classical_eigendecomposition_complexity": "O(d^3)",
+        "quantum_system_qubits": math.ceil(math.log2(dimensions)),
+        "qpe_phase_register_qubits": phase_qubits,
+        "qpe_eigenvalue_grid_spacing": phase_resolution(
+            evolution_time, phase_qubits
+        ),
+        "dme_copies_for_target_trace_distance": dme_steps,
+        "measured_dme_trace_distance": dme_error,
+        "target_trace_distance": target_error,
+        "assumptions": (
+            "Idealized NumPy simulation; excludes state preparation, QRAM/data "
+            "loading, repetitions, hardware noise, and error correction. System "
+            "register is padded to the next power-of-two capacity."
+        ),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Compare classical and idealized quantum resources."
     )
-    print(
-        f"  phase register: {phase_qubits} qubits for grid spacing "
-        f"{phase_resolution(evolution_time, phase_qubits):.6f}"
+    parser.add_argument(
+        "--dataset",
+        choices=("iris", "wine", "both"),
+        default="iris",
+        help="Dataset to analyze; 'both' creates a combined comparison CSV.",
     )
-    print(
-        f"  DME copies in this simulation: {dme_steps} "
-        f"for trace-distance error <= {target_spacing}"
-    )
-    print("  state preparation, QRAM/data loading, repetitions, and hardware noise")
-    print("  are not included; there is no practical quantum speedup for Iris.")
+    args = parser.parse_args()
+    if args.dataset == "both":
+        datasets: tuple[DatasetName, ...] = ("iris", "wine")
+    elif args.dataset == "iris":
+        datasets = ("iris",)
+    else:
+        datasets = ("wine",)
+
+    rows = [resource_row(dataset) for dataset in datasets]
+    for row in rows:
+        print(
+            f"{str(row['dataset']).title()} size: "
+            f"n={row['observations']} observations, d={row['features']} features"
+        )
+        if row["wine_features_standardized"] == "yes":
+            print("  Wine features are standardized to zero mean and unit variance.")
+        print("Classical PCA (dense implementation):")
+        print(
+            "  covariance storage: "
+            f"{row['classical_covariance_storage_elements']} real numbers (O(d^2))"
+        )
+        print(
+            "  covariance work: approximately n*d^2 = "
+            f"{row['classical_covariance_work_estimate_n_times_d_squared']}"
+        )
+        print(
+            "  eigendecomposition work: "
+            f"{row['classical_eigendecomposition_complexity']}"
+        )
+        print("Idealized qPCA simulation:")
+        print(
+            "  system register: "
+            f"{row['quantum_system_qubits']} qubits"
+        )
+        print(
+            f"  phase register: {row['qpe_phase_register_qubits']} qubits "
+            "for grid spacing "
+            f"{row['qpe_eigenvalue_grid_spacing']:.6f}"
+        )
+        print(
+            f"  DME copies: {row['dme_copies_for_target_trace_distance']} "
+            f"(measured error {row['measured_dme_trace_distance']:.4f}; "
+            f"target <= {row['target_trace_distance']:.2f})"
+        )
+        print(
+            f"  PC1 explains {row['pc1_variance_explained_percent']:.2f}% "
+            "of the variance."
+        )
+
+    output_dir = Path(__file__).parent / "results"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path = output_dir / f"{args.dataset}_resource_comparison.csv"
+    with output_path.open("w", newline="", encoding="utf-8") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Saved CSV report to {output_path}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
-# Compare Iris density-matrix exponentiation with ideal evolution
+# Compare density-matrix exponentiation with ideal evolution
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from qpca.data import covariance_density_matrix, load_iris_dataset
+from qpca.data import DatasetName, covariance_density_matrix, load_dataset
 from qpca.density_matrix_exp import (
     density_matrix_exponentiation,
     exact_density_matrix_evolution,
@@ -17,7 +18,14 @@ from qpca.density_matrix_exp import (
 
 
 def main() -> None:
-    features, _, _ = load_iris_dataset()
+    parser = argparse.ArgumentParser(
+        description="Run density-matrix exponentiation on a dataset."
+    )
+    parser.add_argument("--dataset", choices=("iris", "wine"), default="iris")
+    args = parser.parse_args()
+    dataset: DatasetName = args.dataset
+
+    features, _, _ = load_dataset(dataset)
     rho = covariance_density_matrix(features)
     probe = np.zeros(features.shape[1], dtype=complex)
     probe[0] = 1.0
@@ -38,7 +46,7 @@ def main() -> None:
         axis.loglog(copy_counts, errors, marker="o", label=f"t = {t}")
 
     axis.set(
-        title="Iris density-matrix exponentiation error",
+        title=f"{dataset.title()} density-matrix exponentiation error",
         xlabel="Number of copies (steps)",
         ylabel="Trace distance from ideal evolution",
     )
@@ -46,9 +54,9 @@ def main() -> None:
     axis.legend(title="Evolution time")
     figure.tight_layout()
 
-    output_dir = Path(__file__).parent / "figures"
+    output_dir = Path(__file__).parent / "figures" / f"{dataset}_dataset"
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / "iris_dme_error_scaling.png"
+    output_path = output_dir / f"{dataset}_dme_error_scaling.png"
     figure.savefig(output_path, dpi=150)
     print(f"Saved plot to {output_path}")
     plt.close(figure)

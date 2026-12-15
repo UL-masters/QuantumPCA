@@ -1,20 +1,43 @@
 # Data preparation helpers for covariance-matrix qPCA
 
+from typing import Literal
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
-from sklearn.datasets import load_iris
+from sklearn.datasets import load_iris, load_wine
+from sklearn.preprocessing import StandardScaler
+
+
+DatasetName = Literal["iris", "wine"]
+
+
+def load_dataset(
+    name: DatasetName,
+) -> tuple[
+    NDArray[np.float64], NDArray[np.int64], tuple[str, ...]
+]:
+    """Load a supported dataset; standardize Wine's differently scaled features."""
+    if name == "iris":
+        dataset = load_iris()
+        features = np.asarray(dataset.data, dtype=np.float64)
+    elif name == "wine":
+        dataset = load_wine()
+        features = StandardScaler().fit_transform(dataset.data)
+    else:
+        raise ValueError(f"unsupported dataset {name!r}; choose 'iris' or 'wine'")
+
+    return (
+        np.asarray(features, dtype=np.float64),
+        np.asarray(dataset.target, dtype=np.int64),
+        tuple(str(class_name) for class_name in dataset.target_names),
+    )
 
 
 def load_iris_dataset() -> tuple[
     NDArray[np.float64], NDArray[np.int64], tuple[str, ...]
 ]:
     """Load Iris features, integer labels, and class names."""
-    iris = load_iris()
-    return (
-        np.asarray(iris.data, dtype=np.float64),
-        np.asarray(iris.target, dtype=np.int64),
-        tuple(str(name) for name in iris.target_names),
-    )
+    return load_dataset("iris")
 
 
 def covariance_density_matrix(

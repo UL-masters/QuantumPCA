@@ -1,5 +1,6 @@
 # Compare QPE accuracy for well-separated, close, and small eigenvalues
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -8,6 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from qpca.data import DatasetName, covariance_density_matrix, load_dataset
 from qpca.metrics import phase_resolution
 from qpca.qpe import qpe_mode_estimates
 
@@ -21,8 +23,24 @@ COUNTING_QUBITS = (3, 5, 8)
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Compare QPE accuracy for synthetic spectra and a dataset."
+    )
+    parser.add_argument("--dataset", choices=("iris", "wine"), default="iris")
+    args = parser.parse_args()
+    dataset: DatasetName = args.dataset
+
+    features, _, _ = load_dataset(dataset)
+    dataset_eigenvalues = np.linalg.eigvalsh(
+        covariance_density_matrix(features)
+    )[::-1]
+    spectra = {
+        **SPECTRA,
+        f"{dataset} data": dataset_eigenvalues,
+    }
+
     figure, axis = plt.subplots(figsize=(7, 5))
-    for name, eigenvalues in SPECTRA.items():
+    for name, eigenvalues in spectra.items():
         evolution_time = 0.8 * 2.0 * np.pi / eigenvalues[0]
         max_errors = []
         for qubits in COUNTING_QUBITS:
@@ -48,9 +66,9 @@ def main() -> None:
     axis.grid(alpha=0.3)
     axis.legend()
     figure.tight_layout()
-    output_dir = Path(__file__).parent / "figures"
+    output_dir = Path(__file__).parent / "figures" / f"{dataset}_dataset"
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / "qpe_accuracy.png"
+    output_path = output_dir / f"{dataset}_qpe_accuracy.png"
     figure.savefig(output_path, dpi=150)
     plt.close(figure)
     print(f"Saved plot to {output_path}")
