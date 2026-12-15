@@ -21,7 +21,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run density-matrix exponentiation on a dataset."
     )
-    parser.add_argument("--dataset", choices=("iris", "wine"), default="iris")
+    parser.add_argument(
+        "--dataset", choices=("iris", "wine", "digits"), default="iris"
+    )
     args = parser.parse_args()
     dataset: DatasetName = args.dataset
 

@@ -9,7 +9,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from qpca.data import DatasetName, covariance_density_matrix, load_dataset
+from qpca.data import (
+    DatasetName,
+    covariance_density_matrix,
+    density_matrix_eigenvalues,
+    load_dataset,
+)
 from qpca.metrics import phase_resolution
 from qpca.qpe import (
     qpe_eigenvalue_probabilities,
@@ -22,13 +27,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Run idealized QPE on a dataset covariance matrix."
     )
-    parser.add_argument("--dataset", choices=("iris", "wine"), default="iris")
+    parser.add_argument(
+        "--dataset", choices=("iris", "wine", "digits"), default="iris"
+    )
     args = parser.parse_args()
     dataset: DatasetName = args.dataset
 
     features, _, _ = load_dataset(dataset)
     rho = covariance_density_matrix(features)
-    eigenvalues = np.linalg.eigvalsh(rho)[::-1]
+    eigenvalues = density_matrix_eigenvalues(rho)
 
     counting_qubits = 8
     evolution_time = 0.8 * 2.0 * np.pi / eigenvalues[0]
@@ -68,22 +75,41 @@ def main() -> None:
     figure.suptitle(
         f"{dataset.title()} qPCA: resolving modes versus sampling them"
     )
-    for index, (value, color) in enumerate(zip(eigenvalues, colors)):
-        conditioned_axis.plot(
-            centers,
-            conditional[index],
-            color=color,
-            label=f"eigenvalue {value:.4f}",
-        )
-        for axis in (conditioned_axis, mixed_axis):
-            axis.axvline(value, color=color, linestyle="--", alpha=0.65)
+    if eigenvalues.size <= 16:
+        for index, (value, color) in enumerate(zip(eigenvalues, colors)):
+            conditioned_axis.plot(
+                centers,
+                conditional[index],
+                color=color,
+                label=f"eigenvalue {value:.4f}",
+            )
+            for axis in (conditioned_axis, mixed_axis):
+                axis.axvline(value, color=color, linestyle="--", alpha=0.65)
 
-    conditioned_axis.set(
-        title="Conditioned on each eigenstate (each curve sums to 1)",
-        ylabel="Conditional probability",
-    )
-    conditioned_axis.legend()
-    conditioned_axis.grid(axis="y", alpha=0.2)
+        conditioned_axis.set(
+            title="Conditioned on each eigenstate (each curve sums to 1)",
+            ylabel="Conditional probability",
+        )
+        conditioned_axis.legend()
+        conditioned_axis.grid(axis="y", alpha=0.2)
+    else:
+        image = conditioned_axis.imshow(
+            conditional,
+            origin="lower",
+            aspect="auto",
+            interpolation="nearest",
+            extent=(
+                centers[0] - resolution / 2.0,
+                centers[-1] + resolution / 2.0,
+                -0.5,
+                eigenvalues.size - 0.5,
+            ),
+        )
+        conditioned_axis.set(
+            title="Conditional QPE probabilities by eigenstate",
+            ylabel="Eigenstate index (descending eigenvalue)",
+        )
+        figure.colorbar(image, ax=conditioned_axis, label="Probability")
 
     positive = probabilities > 0.0
     mixed_axis.bar(

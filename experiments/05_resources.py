@@ -11,7 +11,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from qpca.classical import classical_pca
-from qpca.data import DatasetName, covariance_density_matrix, load_dataset
+from qpca.data import (
+    DatasetName,
+    covariance_density_matrix,
+    density_matrix_eigenvalues,
+    load_dataset,
+)
 from qpca.density_matrix_exp import (
     density_matrix_exponentiation,
     exact_density_matrix_evolution,
@@ -25,7 +30,7 @@ def resource_row(dataset: DatasetName) -> dict[str, str | int | float]:
     observations, dimensions = features.shape
     covariance_eigenvalues, _ = classical_pca(features)
     rho = covariance_density_matrix(features)
-    density_eigenvalues = np.linalg.eigvalsh(rho)[::-1]
+    density_eigenvalues = density_matrix_eigenvalues(rho)
 
     probe = np.zeros(dimensions, dtype=complex)
     probe[0] = 1.0
@@ -56,7 +61,7 @@ def resource_row(dataset: DatasetName) -> dict[str, str | int | float]:
         "dataset": dataset,
         "observations": observations,
         "features": dimensions,
-        "wine_features_standardized": "yes" if dataset == "wine" else "no",
+        "features_standardized": "yes" if dataset == "wine" else "no",
         "pc1_variance_explained_percent": (
             float(covariance_eigenvalues[0] / covariance_eigenvalues.sum() * 100.0)
         ),
@@ -87,17 +92,21 @@ def main() -> None:
     )
     parser.add_argument(
         "--dataset",
-        choices=("iris", "wine", "both"),
+        choices=("iris", "wine", "digits", "both", "all"),
         default="iris",
-        help="Dataset to analyze; 'both' creates a combined comparison CSV.",
+        help="'both' compares Iris/Wine; 'all' includes Digits as well.",
     )
     args = parser.parse_args()
     if args.dataset == "both":
         datasets: tuple[DatasetName, ...] = ("iris", "wine")
+    elif args.dataset == "all":
+        datasets = ("iris", "wine", "digits")
     elif args.dataset == "iris":
         datasets = ("iris",)
-    else:
+    elif args.dataset == "wine":
         datasets = ("wine",)
+    else:
+        datasets = ("digits",)
 
     rows = [resource_row(dataset) for dataset in datasets]
     for row in rows:
@@ -105,8 +114,8 @@ def main() -> None:
             f"{str(row['dataset']).title()} size: "
             f"n={row['observations']} observations, d={row['features']} features"
         )
-        if row["wine_features_standardized"] == "yes":
-            print("  Wine features are standardized to zero mean and unit variance.")
+        if row["features_standardized"] == "yes":
+            print("  Features are standardized to zero mean and unit variance.")
         print("Classical PCA (dense implementation):")
         print(
             "  covariance storage: "

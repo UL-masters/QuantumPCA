@@ -9,7 +9,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from qpca.data import DatasetName, covariance_density_matrix, load_dataset
+from qpca.data import (
+    DatasetName,
+    covariance_density_matrix,
+    density_matrix_eigenvalues,
+    load_dataset,
+)
 from qpca.metrics import phase_resolution
 from qpca.qpe import qpe_mode_estimates
 
@@ -26,14 +31,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Compare QPE accuracy for synthetic spectra and a dataset."
     )
-    parser.add_argument("--dataset", choices=("iris", "wine"), default="iris")
+    parser.add_argument(
+        "--dataset", choices=("iris", "wine", "digits"), default="iris"
+    )
     args = parser.parse_args()
     dataset: DatasetName = args.dataset
 
     features, _, _ = load_dataset(dataset)
-    dataset_eigenvalues = np.linalg.eigvalsh(
+    dataset_eigenvalues = density_matrix_eigenvalues(
         covariance_density_matrix(features)
-    )[::-1]
+    )
     spectra = {
         **SPECTRA,
         f"{dataset} data": dataset_eigenvalues,

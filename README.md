@@ -1,11 +1,13 @@
 # PCA and qPCA experiments
 
 This mini project shows classical PCA and an **idealized simulation** of
-quantum PCA using scikit-learn's Iris and Wine datasets. Iris has 150 samples
-and 4 numeric features while Wine has 178 samples and 13 numeric features. The class labels are used only to color the classical PCA plot (they are not inputs to
-PCA). Wine features are standardized to zero mean and unit variance before
-analysis because their measurement scales differ. The covariance matrix is
-centered and normalized to trace one when used as a quantum density matrix.
+quantum PCA using scikit-learn's Iris, Wine, and Digits datasets. Iris has 150
+samples and 4 numeric features, Wine has 178 samples and 13 features, and
+Digits has 1,797 samples and 64 pixel features. Class labels are used only to
+color the classical PCA plot; they are not PCA inputs. Wine features are
+standardized to zero mean and unit variance because their scales differ. The
+covariance matrix is centered and normalized to trace one when used as a
+quantum density matrix.
 
 The quantum steps are small-matrix simulations in NumPy, not quantum hardware
 or a full quantum circuit. The QPE experiment evaluates the finite-register
@@ -25,8 +27,8 @@ python -m pip install -e .
 
 In VS Code, select `.venv` as the Python interpreter (`Python: Select
 Interpreter`) so the editor and terminal use the same dependencies.
-Experiment commands default to Iris; add `--dataset wine` to run a dataset-based
-experiment on Wine.
+Experiment commands default to Iris; use `--dataset wine` or
+`--dataset digits` to select another dataset.
 
 Run the test suite:
 
@@ -39,20 +41,25 @@ python -m unittest discover -s tests -v
 ```bash
 python experiments/01_classical_pca.py
 python experiments/01_classical_pca.py --dataset wine
+python experiments/01_classical_pca.py --dataset digits
 ```
 
 The script prints the covariance eigenvalues, explained-variance ratios, and
-how many times more variance PC1 explains than PC2. The saved
-`experiments/figures/iris_dataset/iris_classical_pca.png` (or
-`experiments/figures/wine_dataset/wine_classical_pca.png`) pairs the
-class-colored PC1/PC2 scatter plot with a bar chart of every component's
-explained variance.
+how many times more variance PC1 explains than PC2. Iris and Wine save a
+combined scatter-and-bar figure in their dataset folders. Digits saves two
+separate figures: a square PC1/PC2 scatter plot at
+`experiments/figures/digits_dataset/digits_classical_pca.png` and a landscape
+explained-variance chart at
+`experiments/figures/digits_dataset/digits_explained_variance.png`. The scatter
+contains all 1,797 images, colored by digit label. In the landscape chart,
+the principal components run along the x-axis.
 
 ## 3. Experiment 2 — density-matrix exponentiation
 
 ```bash
 python experiments/02_density_matrix_exponentiation.py
 python experiments/02_density_matrix_exponentiation.py --dataset wine
+python experiments/02_density_matrix_exponentiation.py --dataset digits
 ```
 
 The selected dataset's covariance density matrix is evolved using repeated
@@ -67,6 +74,7 @@ step.
 ```bash
 python experiments/03_quantum_phase_estimation.py
 python experiments/03_quantum_phase_estimation.py --dataset wine
+python experiments/03_quantum_phase_estimation.py --dataset digits
 ```
 
 The experiment estimates the normalized covariance eigenvalues using an
@@ -78,12 +86,15 @@ eigenvalues. The figure is saved under
 `experiments/figures/<dataset>_dataset/`. Each table row is conditioned on one
 exact eigenstate; this isolates finite-register QPE error. The chosen
 evolution time keeps every phase below one full turn to avoid aliasing.
+For Digits' 64 eigenstates, the conditional distributions are shown as a
+heatmap instead of an overcrowded 64-curve legend.
 
 ## 5. Experiment 4 — accuracy and spectrum shape
 
 ```bash
 python experiments/04_accuracy.py
 python experiments/04_accuracy.py --dataset wine
+python experiments/04_accuracy.py --dataset digits
 ```
 
 This compares synthetic spectra (well-separated, close, and with a small
@@ -98,31 +109,51 @@ estimated well; close eigenvalues need a finer phase grid to distinguish.
 ```bash
 python experiments/05_resources.py
 python experiments/05_resources.py --dataset wine
+python experiments/05_resources.py --dataset digits
 python experiments/05_resources.py --dataset both
-python experiments/05_resources.py --dataset both
+python experiments/05_resources.py --dataset all
 ```
 
 This prints the classical dense-PCA dimensions and simulated QPE/DME resource
 counts for the selected dataset. It is an order-of-growth discussion, not a
 benchmark:
 quantum state preparation, data loading, repetitions, error correction, and
-hardware noise are excluded. For this small dataset, classical PCA is the
+hardware noise are excluded. For these datasets, classical PCA is the
 practical choice; the point is to identify what would have to scale for qPCA
 to offer an advantage.
-Each run also writes a CSV under `experiments/results/`. Use `--dataset both`
-to create `experiments/results/both_resource_comparison.csv` with one row per
-dataset, ready to import into a spreadsheet or report.
-Each run also writes a CSV table under `experiments/results/`. The `both`
-option produces `experiments/results/both_resource_comparison.csv` with one
-row per dataset, ready to import into a spreadsheet or report.
+Each run also writes a CSV under `experiments/results/`. `both` compares Iris
+and Wine; `all` compares Iris, Wine, and Digits.
+
+## 7. Extension — QPE accuracy versus dimension and eigengap
+
+```bash
+python experiments/06_scalability.py
+```
+
+This experiment varies the feature dimension of synthetic trace-one spectra
+while holding their leading eigenvalues fixed, then varies the gap between the
+two largest eigenvalues to test when finite-register QPE can distinguish them.
+It also compares the actual spectra of Iris, Wine, and Digits. The figure is
+saved to `experiments/figures/dataset_comparison/qpca_scalability.png`, and
+the report-ready results are saved to
+`experiments/results/qpca_scalability.csv`.
+The CSV reports system-register and counting-register qubits, phase-grid
+spacing, eigenvalue errors, and overlap between the leading pair's conditional
+QPE outcome distributions. The simulation computes exact probabilities, not
+finite-shot measurements; it does not include state preparation, data loading,
+gate counts, or hardware costs. The overlap can fluctuate as the gap changes
+because the finite phase grid's alignment affects the outcome distributions.
+In the real-data panel, each dataset has a labeled line and the x-axis shows
+the counting-register size.
 
 ## Reproducibility and implementation notes
 
-- Iris and Wine are loaded locally through `scikit-learn`; no dataset download
-  is required.
+- All three datasets are loaded locally through `scikit-learn`; no dataset
+  download is required.
 - The QPE simulator assumes ideal controlled evolution and reports the
   probability distribution of a finite phase register.
 - Density-matrix exponentiation consumes one fresh copy of the input density
   matrix per simulated partial-swap step.
 - Each dataset's figures are generated under
-  `experiments/figures/iris_dataset/` or `experiments/figures/wine_dataset/`.
+  `experiments/figures/<dataset>_dataset/`. The combined scalability plot is
+  saved under `experiments/figures/dataset_comparison/`.

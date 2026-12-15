@@ -7,7 +7,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from qpca.classical import classical_pca, covariance_matrix
-from qpca.data import load_dataset, load_iris_dataset
+from qpca.data import (
+    density_matrix_eigenvalues,
+    load_dataset,
+    load_iris_dataset,
+)
 
 
 class ClassicalPcaTests(unittest.TestCase):
@@ -40,6 +44,26 @@ class ClassicalPcaTests(unittest.TestCase):
         self.assertEqual(len(names), 3)
         np.testing.assert_allclose(features.mean(axis=0), 0.0, atol=1e-12)
         np.testing.assert_allclose(features.std(axis=0), 1.0, atol=1e-12)
+
+    def test_digits_dataset_has_64_features_and_ten_classes(self) -> None:
+        features, labels, names = load_dataset("digits")
+
+        self.assertEqual(features.shape, (1797, 64))
+        self.assertEqual(labels.shape, (1797,))
+        self.assertEqual(len(names), 10)
+        self.assertEqual(float(features.min()), 0.0)
+        self.assertEqual(float(features.max()), 16.0)
+
+    def test_density_spectrum_clips_only_numerical_negative_eigenvalues(self) -> None:
+        spectrum = density_matrix_eigenvalues(
+            np.diag([1.0 + 5e-13, -5e-13])
+        )
+
+        np.testing.assert_allclose(spectrum, [1.0, 0.0])
+        with self.assertRaisesRegex(ValueError, "positive semidefinite"):
+            density_matrix_eigenvalues(np.diag([1.01, -0.01]))
+        with self.assertRaisesRegex(ValueError, "square matrix"):
+            density_matrix_eigenvalues(np.ones((2, 3)))
 
     def test_rejects_non_finite_data(self) -> None:
         with self.assertRaisesRegex(ValueError, "finite"):
