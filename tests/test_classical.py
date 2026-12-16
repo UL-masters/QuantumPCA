@@ -6,7 +6,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from qpca.classical import classical_pca, covariance_matrix
+from qpca.classical import classical_pca, covariance_matrix, randomized_pca
 from qpca.data import (
     density_matrix_eigenvalues,
     load_dataset,
@@ -26,6 +26,33 @@ class ClassicalPcaTests(unittest.TestCase):
             covariance_matrix(data) @ eigenvectors,
             eigenvectors * eigenvalues,
         )
+
+    def test_randomized_pca_recovers_top_components(self) -> None:
+        rng = np.random.default_rng(42)
+        data = rng.normal(size=(500, 4)) * np.array([5.0, 3.0, 1.0, 0.1])
+
+        exact_values, exact_vectors = classical_pca(data)
+        approximate_values, approximate_vectors = randomized_pca(
+            data, 2, random_state=42
+        )
+
+        np.testing.assert_allclose(approximate_values, exact_values[:2], rtol=1e-10)
+        np.testing.assert_allclose(
+            approximate_vectors.T @ approximate_vectors, np.eye(2), atol=1e-12
+        )
+        subspace_cosines = np.linalg.svd(
+            exact_vectors[:, :2].T @ approximate_vectors,
+            compute_uv=False,
+        )
+        self.assertAlmostEqual(
+            float(np.mean(subspace_cosines**2)),
+            1.0,
+            places=10,
+        )
+
+    def test_randomized_pca_rejects_invalid_component_count(self) -> None:
+        with self.assertRaisesRegex(ValueError, "n_components"):
+            randomized_pca(np.ones((5, 3)), 4)
 
     def test_iris_dataset_has_expected_shape_and_valid_covariance(self) -> None:
         features, labels, names = load_iris_dataset()

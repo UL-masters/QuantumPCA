@@ -146,12 +146,37 @@ because the finite phase grid's alignment affects the outcome distributions.
 In the real-data panel, each dataset has a labeled line and the x-axis shows
 the counting-register size.
 
+## 8. Classical baseline — randomized SVD
+
+```bash
+python experiments/07_randomized_svd.py
+```
+
+This compares exact covariance PCA with randomized SVD for the top 10
+components (or all features when fewer than 10 are available). It runs on
+Iris, Wine, Digits, and three larger synthetic matrices. The CSV reports
+median runtime, top-\(k\) variance captured, and similarity between the exact
+and approximate top-\(k\) subspaces. Timings use one BLAS thread and three
+repetitions for more consistent local measurements.
+
+The plot is saved to
+`experiments/figures/classical_baseline/randomized_svd_comparison.png`, and
+the report-ready data is saved to
+`experiments/results/randomized_svd_comparison.csv`. These are measurements
+of two classical implementations on this machine, not universal runtime
+claims. Randomized SVD returns a classical approximation to the component
+vectors; qPCA's quantum-state output is not identical, so interpret this as a
+classical PCA baseline rather than a direct end-to-end qPCA benchmark.
+
 ## Reproducibility and implementation notes
 
 - All three datasets are loaded locally through `scikit-learn`; no dataset
   download is required.
 - The QPE simulator assumes ideal controlled evolution and reports the
   probability distribution of a finite phase register.
+- The randomized-SVD baseline uses scikit-learn's randomized range finder;
+  its local timings depend on hardware, BLAS, and the selected approximation
+  parameters.
 - Density-matrix exponentiation consumes one fresh copy of the input density
   matrix per simulated partial-swap step.
 - Each dataset's figures are generated under
