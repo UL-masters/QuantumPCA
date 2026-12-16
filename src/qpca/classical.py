@@ -2,6 +2,7 @@
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+from scipy.sparse.linalg import eigsh
 from sklearn.utils.extmath import randomized_svd
 
 
@@ -42,6 +43,30 @@ def classical_pca(
     order = np.argsort(eigenvalues)[::-1]
     eigenvalues = np.maximum(eigenvalues[order], 0.0)
     return eigenvalues, eigenvectors[:, order]
+
+
+def iterative_topk_pca(
+    data: ArrayLike, n_components: int
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Compute leading covariance eigenpairs with the iterative ARPACK solver."""
+    covariance = covariance_matrix(data)
+    dimensions = covariance.shape[0]
+    if (
+        isinstance(n_components, bool)
+        or not isinstance(n_components, (int, np.integer))
+        or n_components < 1
+        or n_components >= dimensions
+    ):
+        raise ValueError(
+            "n_components must be a positive integer smaller than "
+            "the number of features"
+        )
+
+    eigenvalues, eigenvectors = eigsh(
+        covariance, k=int(n_components), which="LA"
+    )
+    order = np.argsort(eigenvalues)[::-1]
+    return np.maximum(eigenvalues[order], 0.0), eigenvectors[:, order]
 
 
 def randomized_pca(

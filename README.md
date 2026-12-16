@@ -115,8 +115,11 @@ python experiments/05_resources.py --dataset all
 ```
 
 This prints the classical dense-PCA dimensions and simulated QPE/DME resource
-counts for the selected dataset. It is an order-of-growth discussion, not a
-benchmark:
+counts for the selected dataset, together with rough arithmetic-operation
+proxies for dense PCA and randomized top-\(k\) SVD. These complexity proxies
+are shown beside the quantum copies/qubits for context, but they are different
+resource units and must not be interpreted as a direct runtime comparison.
+This is not a hardware benchmark:
 quantum state preparation, data loading, repetitions, error correction, and
 hardware noise are excluded. For these datasets, classical PCA is the
 practical choice; the point is to identify what would have to scale for qPCA
@@ -133,7 +136,9 @@ python experiments/06_scalability.py
 This experiment varies the feature dimension of synthetic trace-one spectra
 while holding their leading eigenvalues fixed, then varies the gap between the
 two largest eigenvalues to test when finite-register QPE can distinguish them.
-It also compares the actual spectra of Iris, Wine, and Digits. The figure is
+It also compares the actual spectra of Wine and Digits. Iris is excluded from
+this scalability comparison because its four features make it too small and
+low-dimensional to be informative. The figure is
 saved to `experiments/figures/dataset_comparison/qpca_scalability.png`, and
 the report-ready results are saved to
 `experiments/results/qpca_scalability.csv`.
@@ -152,21 +157,34 @@ the counting-register size.
 python experiments/07_randomized_svd.py
 ```
 
-This compares exact covariance PCA with randomized SVD for the top 10
-components (or all features when fewer than 10 are available). It runs on
-Iris, Wine, Digits, and three larger synthetic matrices. The CSV reports
-median runtime, top-\(k\) variance captured, and similarity between the exact
-and approximate top-\(k\) subspaces. Timings use one BLAS thread and three
-repetitions for more consistent local measurements.
+This compares full covariance PCA, top-\(k\) ARPACK `eigsh`, and randomized
+SVD. It runs on Iris, Wine, Digits, and three larger synthetic matrices. It
+uses \(k=\min(10,d-1)\), so Iris uses \(k=3\) rather than requesting all four
+components. The CSV reports median runtime, top-\(k\) variance captured,
+subspace agreement, and the \(\lambda_k-\lambda_{k+1}\) eigengap. Timings use
+one BLAS thread and three repetitions; they are local measurements, not
+costs comparable to quantum copies or qubits.
 
 The plot is saved to
 `experiments/figures/classical_baseline/randomized_svd_comparison.png`, and
 the report-ready data is saved to
 `experiments/results/randomized_svd_comparison.csv`. These are measurements
-of two classical implementations on this machine, not universal runtime
-claims. Randomized SVD returns a classical approximation to the component
-vectors; qPCA's quantum-state output is not identical, so interpret this as a
-classical PCA baseline rather than a direct end-to-end qPCA benchmark.
+of three classical implementations on this machine, not universal runtime
+claims. Randomized SVD returns classical component vectors; qPCA's quantum
+state output is not identical, so this is not a direct end-to-end qPCA
+benchmark.
+
+The same script also runs a randomized-SVD accuracy-versus-cost sweep on
+synthetic matrices generated from the controlled spectra used in Experiment 6.
+It varies feature dimension, leading eigengap, and the number of power
+iterations, and repeats randomized runs with three seeds. The arithmetic
+proxy is \(n d \ell(q+1)\), where \(\ell=k+p\) is the sketch size and \(q\)
+is the number of power iterations. The plot and CSV are saved as
+`experiments/figures/classical_baseline/randomized_svd_accuracy_cost.png` and
+`experiments/results/randomized_svd_accuracy_cost.csv`. Small eigengaps can
+make the top-vector direction sensitive: in particular, interpret the
+Digits top-10 angle together with its measured \(\lambda_{10}-\lambda_{11}\)
+gap rather than as an algorithm failure by itself.
 
 ## Reproducibility and implementation notes
 

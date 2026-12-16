@@ -21,7 +21,7 @@ from qpca.qpe import qpe_eigenvalue_probabilities
 from qpca.scalability import controlled_spectrum
 
 
-DATASETS: tuple[DatasetName, ...] = ("iris", "wine", "digits")
+DATASETS: tuple[DatasetName, ...] = ("wine", "digits")
 DIMENSIONS = (4, 8, 16, 32, 64)
 COUNTING_QUBITS = (3, 5, 8)
 GAPS = (0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.001)

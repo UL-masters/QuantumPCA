@@ -31,6 +31,12 @@ def resource_row(dataset: DatasetName) -> dict[str, str | int | float]:
     covariance_eigenvalues, _ = classical_pca(features)
     rho = covariance_density_matrix(features)
     density_eigenvalues = density_matrix_eigenvalues(rho)
+    randomized_components = min(10, dimensions - 1, observations - 1)
+    randomized_oversamples = 10
+    randomized_power_iterations = 2
+    randomized_sketch_size = min(
+        dimensions, randomized_components + randomized_oversamples
+    )
 
     probe = np.zeros(dimensions, dtype=complex)
     probe[0] = 1.0
@@ -69,7 +75,20 @@ def resource_row(dataset: DatasetName) -> dict[str, str | int | float]:
         "classical_covariance_work_estimate_n_times_d_squared": (
             observations * dimensions**2
         ),
+        "dense_pca_arithmetic_operation_proxy_n_d2_plus_d3": (
+            observations * dimensions**2 + dimensions**3
+        ),
         "classical_eigendecomposition_complexity": "O(d^3)",
+        "randomized_pca_components": randomized_components,
+        "randomized_pca_oversamples": randomized_oversamples,
+        "randomized_pca_power_iterations": randomized_power_iterations,
+        "randomized_pca_sketch_size": randomized_sketch_size,
+        "randomized_pca_arithmetic_operation_proxy": (
+            observations
+            * dimensions
+            * randomized_sketch_size
+            * (randomized_power_iterations + 1)
+        ),
         "quantum_system_qubits": math.ceil(math.log2(dimensions)),
         "qpe_phase_register_qubits": phase_qubits,
         "qpe_eigenvalue_grid_spacing": phase_resolution(
@@ -81,7 +100,10 @@ def resource_row(dataset: DatasetName) -> dict[str, str | int | float]:
         "assumptions": (
             "Idealized NumPy simulation; excludes state preparation, QRAM/data "
             "loading, repetitions, hardware noise, and error correction. System "
-            "register is padded to the next power-of-two capacity."
+            "register is padded to the next power-of-two capacity. Classical "
+            "operation proxies use n*d^2+d^3 for dense PCA and n*d*ell*(q+1) "
+            "for randomized SVD; ell is the sketch size. These operation "
+            "proxies are not directly comparable to quantum copies or qubits."
         ),
     }
 
@@ -129,6 +151,18 @@ def main() -> None:
             "  eigendecomposition work: "
             f"{row['classical_eigendecomposition_complexity']}"
         )
+        print(
+            "  dense PCA arithmetic proxy (n*d^2 + d^3): "
+            f"{row['dense_pca_arithmetic_operation_proxy_n_d2_plus_d3']}"
+        )
+        print(
+            "  randomized top-k PCA arithmetic proxy "
+            "(n*d*ell*(q+1)): "
+            f"{row['randomized_pca_arithmetic_operation_proxy']} "
+            f"(k={row['randomized_pca_components']}, "
+            f"ell={row['randomized_pca_sketch_size']}, "
+            f"q={row['randomized_pca_power_iterations']})"
+        )
         print("Idealized qPCA simulation:")
         print(
             "  system register: "
@@ -153,7 +187,9 @@ def main() -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{args.dataset}_resource_comparison.csv"
     with output_path.open("w", newline="", encoding="utf-8") as csv_file:
-        writer = csv.DictWriter(csv_file, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(
+            csv_file, fieldnames=list(rows[0]), lineterminator="\n"
+        )
         writer.writeheader()
         writer.writerows(rows)
     print(f"Saved CSV report to {output_path}")

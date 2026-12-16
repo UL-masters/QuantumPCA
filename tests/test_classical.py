@@ -6,7 +6,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from qpca.classical import classical_pca, covariance_matrix, randomized_pca
+from qpca.classical import (
+    classical_pca,
+    covariance_matrix,
+    iterative_topk_pca,
+    randomized_pca,
+)
 from qpca.data import (
     density_matrix_eigenvalues,
     load_dataset,
@@ -53,6 +58,22 @@ class ClassicalPcaTests(unittest.TestCase):
     def test_randomized_pca_rejects_invalid_component_count(self) -> None:
         with self.assertRaisesRegex(ValueError, "n_components"):
             randomized_pca(np.ones((5, 3)), 4)
+
+    def test_iterative_topk_pca_matches_exact_top_eigenpairs(self) -> None:
+        rng = np.random.default_rng(42)
+        data = rng.normal(size=(500, 5)) * np.array([5.0, 3.0, 1.0, 0.1, 0.01])
+
+        exact_values, exact_vectors = classical_pca(data)
+        values, vectors = iterative_topk_pca(data, 2)
+
+        np.testing.assert_allclose(values, exact_values[:2], rtol=1e-10)
+        np.testing.assert_allclose(
+            np.abs(exact_vectors[:, :2].T @ vectors), np.eye(2), atol=1e-9
+        )
+
+    def test_iterative_topk_pca_requires_fewer_components_than_features(self) -> None:
+        with self.assertRaisesRegex(ValueError, "smaller than"):
+            iterative_topk_pca(np.ones((5, 3)), 3)
 
     def test_iris_dataset_has_expected_shape_and_valid_covariance(self) -> None:
         features, labels, names = load_iris_dataset()
