@@ -39,7 +39,7 @@ python -m unittest discover -s tests -v
 ## 2. Experiment 1 — classical PCA
 
 ```bash
-python experiments/01_classical_pca.py
+python experiments/01_classical_pca.py --dataset iris
 python experiments/01_classical_pca.py --dataset wine
 python experiments/01_classical_pca.py --dataset digits
 ```
@@ -57,7 +57,7 @@ the principal components run along the x-axis.
 ## 3. Experiment 2 — density-matrix exponentiation
 
 ```bash
-python experiments/02_density_matrix_exponentiation.py
+python experiments/02_density_matrix_exponentiation.py --dataset iris
 python experiments/02_density_matrix_exponentiation.py --dataset wine
 python experiments/02_density_matrix_exponentiation.py --dataset digits
 ```
@@ -72,7 +72,7 @@ step.
 ## 4. Experiment 3 — quantum phase estimation
 
 ```bash
-python experiments/03_quantum_phase_estimation.py
+python experiments/03_quantum_phase_estimation.py --dataset iris
 python experiments/03_quantum_phase_estimation.py --dataset wine
 python experiments/03_quantum_phase_estimation.py --dataset digits
 ```
@@ -92,7 +92,7 @@ heatmap instead of an overcrowded 64-curve legend.
 ## 5. Experiment 4 — accuracy and spectrum shape
 
 ```bash
-python experiments/04_accuracy.py
+python experiments/04_accuracy.py --dataset iris
 python experiments/04_accuracy.py --dataset wine
 python experiments/04_accuracy.py --dataset digits
 ```
@@ -107,7 +107,7 @@ estimated well; close eigenvalues need a finer phase grid to distinguish.
 ## 6. Experiment 5 — resource comparison
 
 ```bash
-python experiments/05_resources.py
+python experiments/05_resources.py --dataset iris
 python experiments/05_resources.py --dataset wine
 python experiments/05_resources.py --dataset digits
 python experiments/05_resources.py --dataset both
