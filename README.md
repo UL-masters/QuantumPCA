@@ -186,10 +186,9 @@ make the top-vector direction sensitive: in particular, interpret the
 Digits top-10 angle together with its measured \(\lambda_{10}-\lambda_{11}\)
 gap rather than as an algorithm failure by itself.
 
-## Reproducibility and implementation notes
+## Reproducibility and implementation 
 
-- All three datasets are loaded locally through `scikit-learn`; no dataset
-  download is required.
+- All three datasets are loaded locally through `scikit-learn`.
 - The QPE simulator assumes ideal controlled evolution and reports the
   probability distribution of a finite phase register.
 - The randomized-SVD baseline uses scikit-learn's randomized range finder;
